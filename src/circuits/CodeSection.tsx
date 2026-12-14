@@ -2,7 +2,7 @@ import Editor from "@monaco-editor/react";
 import { Maximize, ArrowDown, Package } from "lucide-react";
 import { useState, useEffect } from "react";
 import LibraryManager from "./LibraryManager.tsx";
-import { useSimulationStore } from "../stores/simulationStore";
+import { useSimulationStore } from "./stores/simulationStore.ts";
 import "./circuit.css"
 
 type CodeSectionProps = {

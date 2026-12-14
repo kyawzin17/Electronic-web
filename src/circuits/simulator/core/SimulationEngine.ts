@@ -3,6 +3,7 @@ import type { Node, Edge } from "reactflow";
 import { ArduinoUnoRuntime } from "../boards/ArduinoUnoRuntime";
 import { Avr8jsRunner } from "./Avr8jsRunner";
 import { SimulationClock } from "./SimulationClock";
+import { LedRuntime } from "../components/led/LedRuntime";
 
 import type {
   SimulationEngineOptions,
@@ -236,6 +237,9 @@ export class SimulationEngine {
       vccVoltage - gndVoltage >= 3
     );
   }
+
+  private readonly ledRuntimes =
+  new Map<string, LedRuntime>();
 
   private readonly lcdRuntimes =
     new Map<string, Lcd1602Runtime>();
@@ -910,6 +914,7 @@ export class SimulationEngine {
     this.ds1307Runtimes.clear();
     this.pirRuntime.clear();
     this.parallelLcdGpioLevels.clear();
+    this.ledRuntimes.clear();
     this.lcdI2cHandler = null;
     this.ssd1306SpiBridge = null;
     this.ssd1306SoftwareSpi = null;
@@ -994,7 +999,20 @@ export class SimulationEngine {
             optionsFrequency(this.options),
           ),
         );
-      }
+      } else if (type.includes("led")) {
+  const color =
+    typeof node.data?.color === "string"
+      ? node.data.color
+      : "#ff0000";
+
+  this.ledRuntimes.set(
+    node.id,
+    new LedRuntime({
+      id: node.id,
+      color,
+    }),
+  );
+}
     }
 
     this.arduino.getState().buzzerStates = {};
@@ -1024,7 +1042,7 @@ export class SimulationEngine {
   loadHex(hex: string): void {
     const program =
       intelHexToProgram(hex);
-
+      console.log("Program:", program);
     if (program.length === 0) {
       throw new Error(
         "Compiled firmware is empty.",
@@ -1034,7 +1052,6 @@ export class SimulationEngine {
     this.arduino.reset();
     this.servoPulseStarts.clear();
     this.parallelLcdGpioLevels.clear();
-
     this.avr.loadProgram(
       program,
       this.arduino,
@@ -2909,80 +2926,201 @@ export class SimulationEngine {
     return -1;
   }
 
+  // private applyLedStates(): void {
+  //   for (const node of this.circuitNodes) {
+  //     const type = String(
+  //       node.data?.componentType ??
+  //         node.type ??
+  //         "",
+  //     ).toLowerCase();
+
+  //     if (!type.includes("led")) {
+  //       continue;
+  //     }
+
+  //     const anode =
+  //       this.digitalSolver.getPinLevel(
+  //         this.digitalState,
+  //         node.id,
+  //         String(
+  //           node.data?.anodePinId ??
+  //             "anode",
+  //         ),
+  //       );
+
+  //     const cathode =
+  //       this.digitalSolver.getPinLevel(
+  //         this.digitalState,
+  //         node.id,
+  //         String(
+  //           node.data?.cathodePinId ??
+  //             "cathode",
+  //         ),
+  //       );
+
+  //     const firmwareDrivenOn =
+  //       anode === 1 &&
+  //       cathode === 0;
+
+  //     const electricallyPoweredOn =
+  //       this.currentFlowState.activeComponents.has(
+  //         node.id,
+  //       );
+
+  //     const isOn =
+  //       firmwareDrivenOn ||
+  //       electricallyPoweredOn;
+
+  //     const solvedBrightness =
+  //       this.currentFlowState.componentBrightness[
+  //         node.id
+  //       ];
+
+  //     const brightness =
+  //       isOn
+  //         ? (
+  //             typeof solvedBrightness === "number"
+  //               ? solvedBrightness
+  //               : 1
+  //           )
+  //         : 0;
+
+  //     this.arduino.getState().ledStates[
+  //       node.id
+  //     ] = {
+  //       id: node.id,
+  //       isOn,
+  //       brightness,
+  //       color:
+  //         typeof node.data?.color ===
+  //         "string"
+  //           ? node.data.color
+  //           : undefined,
+  //     };
+
+  //   }
+  // }
+
   private applyLedStates(): void {
-    for (const node of this.circuitNodes) {
-      const type = String(
-        node.data?.componentType ??
-          node.type ??
-          "",
-      ).toLowerCase();
+  const ledStates =
+    this.arduino.getState().ledStates;
 
-      if (!type.includes("led")) {
-        continue;
-      }
+  for (const node of this.circuitNodes) {
+    const type = String(
+      node.data?.componentType ??
+        node.type ??
+        "",
+    ).toLowerCase();
 
-      const anode =
-        this.digitalSolver.getPinLevel(
-          this.digitalState,
-          node.id,
-          String(
-            node.data?.anodePinId ??
-              "anode",
-          ),
-        );
-
-      const cathode =
-        this.digitalSolver.getPinLevel(
-          this.digitalState,
-          node.id,
-          String(
-            node.data?.cathodePinId ??
-              "cathode",
-          ),
-        );
-
-      const firmwareDrivenOn =
-        anode === 1 &&
-        cathode === 0;
-
-      const electricallyPoweredOn =
-        this.currentFlowState.activeComponents.has(
-          node.id,
-        );
-
-      const isOn =
-        firmwareDrivenOn ||
-        electricallyPoweredOn;
-
-      const solvedBrightness =
-        this.currentFlowState.componentBrightness[
-          node.id
-        ];
-
-      const brightness =
-        isOn
-          ? (
-              typeof solvedBrightness === "number"
-                ? solvedBrightness
-                : 1
-            )
-          : 0;
-
-      this.arduino.getState().ledStates[
-        node.id
-      ] = {
-        id: node.id,
-        isOn,
-        brightness,
-        color:
-          typeof node.data?.color ===
-          "string"
-            ? node.data.color
-            : undefined,
-      };
-
+    if (!type.includes("led")) {
+      continue;
     }
+
+    const runtime =
+      this.ledRuntimes.get(node.id);
+
+    if (!runtime) {
+      continue;
+    }
+
+    const anodePinId = String(
+      node.data?.anodePinId ?? "anode",
+    );
+
+    const cathodePinId = String(
+      node.data?.cathodePinId ?? "cathode",
+    );
+
+    const anode =
+      this.digitalSolver.getPinLevel(
+        this.digitalState,
+        node.id,
+        anodePinId,
+      );
+
+    const cathode =
+      this.digitalSolver.getPinLevel(
+        this.digitalState,
+        node.id,
+        cathodePinId,
+      );
+
+    const currentMa =
+      this.currentFlowState.componentCurrentMa[
+        node.id
+      ];
+
+    const solvedBrightness =
+      this.currentFlowState.componentBrightness[
+        node.id
+      ];
+
+    const firmwareDrivenOn =
+      anode === 1 && cathode === 0;
+
+    const electricallyPoweredOn =
+      this.currentFlowState.activeComponents.has(
+        node.id,
+      );
+
+    /*
+     * Keep the existing solver output as the source
+     * of current information.
+     *
+     * If current is unavailable, LedRuntime can
+     * preserve the legacy pin-level behavior.
+     */
+    runtime.update({
+      anodeLevel: anode,
+      cathodeLevel: cathode,
+      currentMa:
+        typeof currentMa === "number"
+          ? Math.abs(currentMa)
+          : undefined,
+      brightness:
+        typeof solvedBrightness === "number"
+          ? solvedBrightness
+          : undefined,
+      status: 
+        typeof node.data?.status === "string"
+          ? node.data.status
+          : undefined,
+      externallyPowered:
+        electricallyPoweredOn,
+      deltaTimeMs: 16,
+    });
+
+    const runtimeState =
+      runtime.getState();
+
+
+    /*
+     * Keep the Arduino LED state shape compatible
+     * with the existing renderer.
+     */
+    const isOn =
+      runtimeState.isOn &&
+      (firmwareDrivenOn || electricallyPoweredOn);
+
+    ledStates[node.id] = {
+      id: node.id,
+      isOn,
+      brightness: isOn
+        ? runtimeState.brightness
+        : 0,
+      color:
+        typeof node.data?.color === "string"
+          ? node.data.color
+          : runtimeState.color,
+      currentMa:
+        typeof currentMa === "number"
+          ? Math.abs(currentMa)
+          : undefined,
+      temperature: runtimeState.temperature,
+      status: runtimeState.status,
+    };
   }
+}
 
   pause(): void {
     this.clock.stop();
@@ -3006,6 +3144,11 @@ export class SimulationEngine {
       sensorResistanceOhms: new Map(),
       conflicts: [],
     };
+
+    // ! Reset all LED runtimes to ensure they are in a known state when the simulation is stopped.
+    for (const runtime of this.ledRuntimes.values()) {
+  runtime.reset();
+}
 
 
 

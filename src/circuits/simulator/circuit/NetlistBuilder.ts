@@ -643,12 +643,12 @@ export class NetlistBuilder {
       components,
     };
 
-    console.log("[NETLIST]", {
-      nets,
-      pinToNet,
-      wireToNet,
-      components,
-    });
+    // console.log("[NETLIST]", {
+    //   nets,
+    //   pinToNet,
+    //   wireToNet,
+    //   components,
+    // });
 
     return netlist;
   }

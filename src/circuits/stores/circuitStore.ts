@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type {
   CircuitNode,
   CircuitWire,
-} from "../circuits/types/circuit";
+} from "../types/circuit";
 
 interface CircuitStore {
   nodes: CircuitNode[];

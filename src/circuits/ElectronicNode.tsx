@@ -42,6 +42,12 @@ type SimulationState = {
   traceActive?: boolean;
   isOn?: boolean;
   brightness?: number;
+  led?: {
+    status?: "normal" | "overheated" | "burned";
+    currentMa?: number;
+    voltageDrop?: number;
+    temperature?: number;
+  };
   sevenSegment?: {
     common?: "cathode" | "anode";
     digits?: number;
@@ -523,6 +529,11 @@ const ElectronicNode = ({
           )
         )
       : 1;
+
+    const ledStatus =
+      simulation?.led?.status ?? "normal";
+
+    
 
   // =========================================================
   // 7-SEGMENT -> CIRCUIT STATE
@@ -1313,7 +1324,11 @@ const ElectronicNode = ({
     if (!isLed) {
       return;
     }
-
+    console.log("LED state:", {
+      isLedOn,
+      brightness,
+      ledStatus,
+    });
     const element =
       componentRef.current;
 
@@ -1364,6 +1379,7 @@ const ElectronicNode = ({
     isLed,
     isLedOn,
     brightness,
+    ledStatus,
   ]);
 
   // =========================================================

@@ -47,7 +47,7 @@ function getPin(node: NodeLike | undefined, pinId: string | null | undefined) {
   const wanted = normalize(pinId);
 
   return pins.find(
-    (pin) =>
+    (pin: any) =>
       normalize(pin.id) === wanted ||
       normalize(pin.label) === wanted,
   );

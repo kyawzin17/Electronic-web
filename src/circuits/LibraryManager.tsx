@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useSimulationStore } from "../stores/simulationStore";
+import { useSimulationStore } from "./stores/simulationStore";
 import {
   BookOpen, Check, Code2, Package, Plus, Search, Trash2, X,
 } from "lucide-react";

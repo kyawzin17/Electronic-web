@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import {
   compileArduinoSketch,
-} from "../circuits/simulator/compiler/ArduinoCompiler";
+} from "../simulator/compiler/ArduinoCompiler";
 
 export type SimulationStatus =
   | "idle"
@@ -22,10 +22,10 @@ type SimulationStore = {
   fqbn: string;
   logs: string;
   serialOutput: string;
+  setSerialOutput: (output: string) => void;
   error: string | null;
 
   compile: () => Promise<boolean>;
-  setSerialOutput: (output: string) => void;
   setRunning: () => void;
   stop: () => void;
   reset: () => void;
@@ -84,7 +84,6 @@ export const useSimulationStore =
             fqbn,
             libraries: selectedLibraries,
           });
-
         if (!result.success || !result.hex) {
           set({
             status: "error",

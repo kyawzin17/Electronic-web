@@ -14,7 +14,7 @@ export type SimulationStatus =
 // PIN LEVEL
 // =====================================================
 
-export type PinLevel = 0 | 1;
+export type PinLevel = 0 | 1 ;
 
 // =====================================================
 // PIN MODE
@@ -82,6 +82,9 @@ export interface LedRuntimeState {
   isOn: boolean;
   brightness?: number;
   color?: string;
+  currentMa?: number;
+  temperature?: number;
+  status?: "normal" | "overheated" | "burned";
 }
 
 // =====================================================

@@ -45,6 +45,9 @@ import { ds1307Pins } from "./pins/ds1307Pins.ts";
 import { oledSsd13068PinPins } from "./pins/ssd1306Pins.ts";
 import { batteryPins } from "./pins/battery9VPins.ts";
 
+import {
+  diagnoseLedCircuits
+} from "./simulator/validation/LedCircuitDiagnostic.ts";
 // * ----------> Icons <----------
 import { ChevronDown, ZoomIn, ZoomOut, Maximize, Check, Undo, Redo, Menu as MenuIcon,
   X, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
@@ -72,7 +75,7 @@ import Battery9VNode from "./nodes/Battery9VNode.tsx";
 import PicoNode from "./nodes/Respberrypipico.tsx";
 
 // * ----------> Simulation Engine <----------
-import { useSimulationStore } from "../stores/simulationStore"; // Simulation Store for Simulation Engine ()
+import { useSimulationStore } from "./stores/simulationStore.ts"; // Simulation Store for Simulation Engine ()
 import { SimulationEngine } from "./simulator/core/SimulationEngine.ts"; // Simulation Engine Component
 import type { SimulationDiagnostics } from "./simulator/types/simulator.types";
 import { validateCircuitConnection } from "./simulator/validation/CircuitValidator.ts";
@@ -883,10 +886,22 @@ useEffect(() => {
                     state.diagnostics.trace?.componentIds.includes(
                       node.id,
                     ) === true,
-                  brightness:
+                    led: {
+                      brightness:
                     typeof ledState?.brightness === "number"
                       ? ledState.brightness
                       : 0,
+                  currentMa:
+                    typeof ledState?.currentMa === "number"
+                      ? Math.abs(ledState.currentMa)
+                      : undefined,
+                  temperature:
+                    typeof ledState?.temperature === "number"
+                      ? ledState.temperature
+                      : undefined,
+                  status: ledState?.status ?? "normal",
+                    }
+                  
                 },
               },
             };
@@ -959,6 +974,7 @@ useEffect(() => {
 
 const handleRunSimulation = async () => {
   const engine = simulationEngine.current;
+  console.log("Engine:", engine);
   if (!engine) {
     return;
   }
@@ -1221,7 +1237,14 @@ const stop =
 
   const [selectedNode, setSelectedNode] =
     useState<any>(null);
-     const validatedEdges = useMemo(
+
+    const ledDiagnostics = useMemo(
+    () => diagnoseLedCircuits(nodes, edges),
+    [nodes, edges],
+  );
+
+
+   const validatedEdges = useMemo(
     () =>
       (edges as CircuitEdge[]).map((edge) => {
         const connection: Connection = {
@@ -1231,7 +1254,7 @@ const stop =
           targetHandle: edge.targetHandle ?? null,
         };
 
-        const validation =
+        const baseValidation =
           validateCircuitConnection(
             connection,
             nodes,
@@ -1239,12 +1262,31 @@ const stop =
               (candidate) => candidate.id !== edge.id,
             ),
           );
+        const circuitDiagnostic = ledDiagnostics.find((diagnostic) =>
+          diagnostic.wireIds.includes(edge.id),
+        );
+        const validation = circuitDiagnostic && baseValidation.isValid
+          ? {
+              isValid: false,
+              severity: "error" as const,
+              code: circuitDiagnostic.code,
+              message: circuitDiagnostic.message,
+            }
+          : baseValidation;
 
         return {
           ...edge,
           data: {
             ...(edge.data ?? {}),
             validation,
+            circuitDiagnostic: circuitDiagnostic
+              ? {
+                  code: circuitDiagnostic.code,
+                  message: circuitDiagnostic.message,
+                  suggestion: circuitDiagnostic.suggestion,
+                  documentationPath: circuitDiagnostic.documentationPath,
+                }
+              : undefined,
           },
           style: {
             ...edge.style,
@@ -1255,8 +1297,9 @@ const stop =
           },
         };
       }),
-    [edges, nodes],
+    [edges, nodes, ledDiagnostics],
   );
+
 
 
 
